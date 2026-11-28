@@ -63,7 +63,7 @@
 }
 
 .category-list button[aria-pressed=true] {
-  background:var(--pollen);
+  background:var(--accent-tint);
   color:#25422d;
   font-weight:600
 }

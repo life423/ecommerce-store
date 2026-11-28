@@ -2,19 +2,19 @@ export const shopSpaces = [
   {
     id: 'balcony',
     name: 'The balcony',
-    description: 'Make room for a few pots and the tools to tend them.',
-    image: '/images/planter.jpg',
+    description: 'Planters and tools for your outdoor corner.',
+    image: '/images/hero.jpg',
   },
   {
     id: 'windowsill',
     name: 'The windowsill',
-    description: 'Start with seeds and compact growing trays.',
-    image: '/images/greens.jpg',
+    description: 'Seeds and growing trays for a sunny ledge.',
+    image: '/images/space-windowsill.jpg',
   },
   {
     id: 'indoors',
     name: 'The indoor corner',
-    description: 'Give your herbs a place of their own indoors.',
-    image: '/images/light.jpg',
+    description: 'Grow lights and essentials for inside.',
+    image: '/images/space-indoors.jpg',
   },
 ]

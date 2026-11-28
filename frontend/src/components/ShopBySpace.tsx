@@ -9,29 +9,29 @@ export function ShopBySpace() {
       <Reveal>
         <div className="section-heading shop-spaces-heading">
           <div>
-            <span className="eyebrow">THE SMALL-SPACE EDIT</span>
+            <span className="eyebrow">FIND YOUR GROWING SPOT</span>
             <h2 id="shop-spaces-title">Shop by space</h2>
           </div>
-          <p>Find growing essentials for the space you have.</p>
+          <p>Three ways to make room for green.</p>
         </div>
       </Reveal>
       <Reveal>
         <ul className="shop-spaces-grid">
-          {shopSpaces.map((space, index) => (
+          {shopSpaces.map(space => (
             <li key={space.id}>
               <a className="shop-space-card" href={`/?space=${space.id}#collection`}>
-                <CatalogImage
-                  src={space.image}
-                  alt=""
-                  aria-hidden="true"
-                  width={1254}
-                  height={1254}
-                  loading="lazy"
-                  decoding="async"
-                  sizes={index === 0
-                    ? '(max-width: 600px) 100vw, (max-width: 1340px) 58vw, 745px'
-                    : '(max-width: 600px) 100vw, (max-width: 1340px) 39vw, 495px'}
-                />
+                <div className="shop-space-image">
+                  <CatalogImage
+                    src={space.image}
+                    alt=""
+                    aria-hidden="true"
+                    width={960}
+                    height={640}
+                    loading="lazy"
+                    decoding="async"
+                    sizes="(max-width: 600px) calc(100vw - 40px), (max-width: 1340px) 31vw, 400px"
+                  />
+                </div>
                 <div className="shop-space-caption">
                   <div>
                     <h3>{space.name}</h3>

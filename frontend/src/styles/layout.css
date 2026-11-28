@@ -7,8 +7,8 @@
 
 .announcement {
   height:33px;
-  background:var(--pollen);
-  color:var(--forest);
+  background:var(--accent);
+  color:var(--accent-ink);
   padding:0 48px;
   display:flex;
   align-items:center;

@@ -1,0 +1,21 @@
+{
+  "method": "Built-in image_gen tool",
+  "assets": [
+    {
+      "file": "frontend/public/images/space-windowsill.jpg",
+      "responsiveWidthVariants": [
+        480,
+        960
+      ],
+      "prompt": "Use case: photorealistic-natural. Asset type: lifestyle photograph for REWILD, a bold urban small-space gardening store. Generate a landscape 3:2 composition with photographic realism, natural textures, a lived-in city apartment feel, crisp botanical detail, restrained film grain, forest green and terracotta colors with one small warm orange detail. Frame an actual usable growing space with its surroundings, not a studio product close-up. No people, no text, no logos, no watermark. Scene: a deep painted off-white apartment windowsill, three small terracotta pots of basil and chives, a small growing tray of young greens. The white window frame and the corner of a linen curtain are clearly visible. Beyond the glass is softly out-of-focus brick apartment architecture, showing this is a real urban window. Late afternoon sunshine across the sill, green leaves vivid but natural. Camera sees the entire ledge and some of the surrounding wall at a slight angle, editorial interior photography. Keep the growing plants in the central 70 percent so the image crops comfortably for mobile."
+    },
+    {
+      "file": "frontend/public/images/space-indoors.jpg",
+      "responsiveWidthVariants": [
+        480,
+        960
+      ],
+      "prompt": "Use case: photorealistic-natural. Asset type: lifestyle photograph for REWILD, a bold urban small-space gardening store. Generate a landscape 3:2 composition with photographic realism, natural textures, a lived-in city apartment feel, crisp botanical detail, restrained film grain, forest green and terracotta colors with one small warm orange detail. Frame an actual usable growing space with its surroundings, not a studio product close-up. No people, no text, no logos, no watermark. Scene: a compact indoor growing corner in a contemporary city apartment. A narrow warm-wood side shelf against a muted cream concrete-textured wall, two terracotta herb pots under a deep green compact grow lamp visibly illuminating the plants, one small orange watering can beside the shelf. Include enough of the adjoining wall, a sliver of floor, and a framed print without readable text to show a modest, achievable apartment setup. Soft daytime ambient light, practical understated interior with tactile materials, editorial interior photography. Keep the lamp and plants in the central 70 percent for responsive crops."
+    }
+  ]
+}

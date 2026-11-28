@@ -87,7 +87,7 @@ html {
   left: 0;
   width: 100%;
   height: 1px;
-  background: currentColor;
+  background: var(--accent);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform .24s ease;
@@ -101,7 +101,7 @@ html {
   position: absolute;
   inset: auto 0 0;
   height: 3px;
-  background: var(--clay);
+  background: var(--accent);
   transform: scaleX(var(--scroll-progress, 0));
   transform-origin: left;
   pointer-events: none;
