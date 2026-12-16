@@ -5,9 +5,10 @@ import { CatalogError } from './catalog/product.js'
 import { commerceRoutes } from './commerce/routes.js'
 import { staffRoutes } from './staff/routes.js'
 
-export function createApp({ databaseStatus = () => 'disabled', logger = console, productModel, homepageModel, editorEnabled = false, commerce, staffModels, orderModel, nodeEnv = 'development', storeUrl = 'http://localhost:5173' } = {}) {
+export function createApp({ databaseStatus = () => 'disabled', logger = console, productModel, homepageModel, editorEnabled = false, commerce, staffModels, orderModel, nodeEnv = 'development', trustProxyHops = 0, storeUrl = 'http://localhost:5173', alternateStoreOrigin } = {}) {
   const app = express()
   app.disable('x-powered-by')
+  app.set('trust proxy', trustProxyHops)
   app.use(helmet())
   // Signature verification must see the exact bytes, before the JSON parser.
   app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '256kb' }), async (req, res) => {
@@ -31,7 +32,7 @@ export function createApp({ databaseStatus = () => 'disabled', logger = console,
     })
   })
 
-  app.use('/api', commerceRoutes({ commerce, databaseStatus, storeUrl }))
+  app.use('/api', commerceRoutes({ commerce, databaseStatus, storeUrl, alternateStoreOrigin }))
   if (nodeEnv === 'production') {
     app.use('/api/admin', (_req, res) => {
       res.set('Cache-Control', 'no-store')

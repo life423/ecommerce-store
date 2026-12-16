@@ -21,6 +21,7 @@ schema.index({ attemptId: 1 }, { unique: true })
 schema.index({ sessionId: 1 }, { unique: true, sparse: true })
 schema.index({ state: 1, expiresAt: 1 })
 schema.index({ createdAt: -1, _id: -1 })
+schema.index({ updatedAt: 1 })
 
 export function createOrderModel(connection = mongoose.connection) {
   return connection.models.Order ?? connection.model('Order', schema)

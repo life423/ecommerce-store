@@ -15,6 +15,10 @@ test('payment configuration rejects live keys and unsafe redirect origins', () =
   for (const key of ['sk_live_never', 'rk_live_never', 'pk_test_never', 'not-a-key']) assert.throws(() => readConfig({ STRIPE_SECRET_KEY: key }), /test-mode/)
   for (const origin of ['https://example.com/path', 'http://example.com', 'https://user:password@example.com', 'https://example.com/']) assert.throws(() => readConfig({ STORE_URL: origin }), /STORE_URL/)
   assert.equal(readConfig({ STRIPE_SECRET_KEY: 'sk_test_placeholder', STORE_URL: 'http://localhost:5173' }).storeUrl, 'http://localhost:5173')
+  assert.equal(readConfig({ STORE_ALTERNATE_ORIGIN: 'https://rewild-preview.example' }).alternateStoreOrigin, 'https://rewild-preview.example')
+  for (const origin of ['*', 'http://example.com', 'https://example.com/path', 'https://user:pass@example.com', 'https://example.com/']) {
+    assert.throws(() => readConfig({ STORE_ALTERNATE_ORIGIN: origin }), /STORE_ALTERNATE_ORIGIN/)
+  }
 })
 
 test('commerce integration with MongoDB and a deterministic Stripe transport', { skip: !process.env.TEST_MONGO_URI }, async t => {
@@ -49,7 +53,7 @@ test('commerce integration with MongoDB and a deterministic Stripe transport', {
   }
   const webhookSecret = 'whsec_placeholder'
   const commerce = createCommerce({ Product, Order, stripe, webhookSecret, storeUrl: 'http://localhost:5173', logger: { error() {} } })
-  const server = createApp({ productModel: Product, commerce, databaseStatus: () => 'connected' }).listen(0, '127.0.0.1')
+  const server = createApp({ productModel: Product, commerce, databaseStatus: () => 'connected', alternateStoreOrigin: 'https://rewild-preview.example' }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise(resolve => server.close(resolve)))
   const base = `http://127.0.0.1:${server.address().port}/api`
@@ -61,6 +65,11 @@ test('commerce integration with MongoDB and a deterministic Stripe transport', {
   const payload = async (items = bag()) => ({ items, fingerprint: (await commerce.quote(items)).fingerprint, attemptId: randomUUID() })
   const auth = order => ({ Authorization: `Bearer ${order.token}` })
   const stock = async product => (await Product.findById(product._id)).inventory
+  await t.test('accepts only the configured alternate storefront origin for bag requests', async () => {
+    assert.equal((await request('/cart', { items: bag() }, { Origin: 'https://rewild-preview.example' })).status, 200)
+    assert.equal((await request('/cart', { items: bag() }, { Origin: 'https://untrusted.example' })).status, 403)
+    assert.equal((await request('/cart', { items: bag() }, { Origin: 'https://rewild-preview.example', 'Sec-Fetch-Site': 'cross-site' })).status, 403)
+  })
   async function event(type, session, extra = {}) {
     const body = JSON.stringify({ id: `evt_${randomUUID()}`, object: 'event', livemode: false, type, data: { object: session }, ...extra })
     const response = await fetch(`${base}/stripe/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'stripe-signature': sdk.webhooks.generateTestHeaderString({ payload: body, secret: webhookSecret }) }, body })

@@ -51,3 +51,4 @@ mongo-data/
 # Dev Containers
 .devcontainer/
 .vitest/
+.copilot-azure/

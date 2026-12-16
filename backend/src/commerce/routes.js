@@ -3,7 +3,7 @@ import { rateLimit } from 'express-rate-limit'
 import { CatalogError } from '../catalog/product.js'
 import { validateItems } from './service.js'
 
-export function commerceRoutes({ commerce, databaseStatus, storeUrl }) {
+export function commerceRoutes({ commerce, databaseStatus, storeUrl, alternateStoreOrigin }) {
   const router = Router()
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   router.get('/checkout/config', (_req, res) => res.json({ enabled: commerce?.enabled ?? false, testMode: true }))
@@ -15,7 +15,7 @@ export function commerceRoutes({ commerce, databaseStatus, storeUrl }) {
   router.use(['/cart', '/checkout'], (req, _res, next) => {
     if (req.method !== 'POST') return next()
     const origin = req.get('Origin')
-    const allowed = [storeUrl, 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173']
+    const allowed = [storeUrl, ...(alternateStoreOrigin ? [alternateStoreOrigin] : []), 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173']
     if (req.get('Sec-Fetch-Site') === 'cross-site' || (origin && !allowed.includes(origin))) throw new CatalogError(403, 'ORIGIN_FORBIDDEN', 'Open checkout from this storefront.')
     if (!req.is('application/json')) throw new CatalogError(415, 'JSON_REQUIRED', 'Send a JSON bag object.')
     next()

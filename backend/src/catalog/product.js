@@ -104,6 +104,12 @@ schema.index({ slug: 1 }, { unique: true })
 schema.index({ sku: 1 }, { unique: true })
 schema.index({ status: 1, category: 1, priceCents: 1, _id: 1 })
 schema.index({ status: 1, featured: -1, createdAt: -1, _id: 1 })
+// Cosmos Mongo requires indexes matching the public catalog's sort fields.
+schema.index({ featured: -1, createdAt: -1, _id: 1 })
+schema.index({ createdAt: -1, _id: 1 })
+schema.index({ priceCents: 1, _id: 1 })
+schema.index({ priceCents: -1, _id: 1 })
+schema.index({ name: 1, _id: 1 })
 
 export function createProductModel(connection = mongoose.connection) {
   return connection.models.Product ?? connection.model('Product', schema)

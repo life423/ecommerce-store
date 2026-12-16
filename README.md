@@ -124,6 +124,8 @@ The admin API requires an active staff account and a server-verified session. Se
 
 ## Stripe test checkout
 
+For hosted delivery, domain setup, CI/CD, runtime boundaries, costs, and rollback, see [Azure deployment](docs/DEPLOYMENT.md).
+
 The bag persists product IDs and quantities locally, refreshes prices and stock from the API, and offers hosted Stripe test checkout after server configuration. Live keys are rejected. Signed webhooks and server verification determine payment state; a redirect alone cannot mark an order paid. Inventory holds, idempotent session creation, cancellation, and recovery protect stock and retries.
 
 See [Checkout setup and architecture](docs/CHECKOUT.md) for the exact local setup, API contracts, test cards, inventory behavior, and verification limits. Add a test key to ignored `backend/.env`, run `npm run stripe:listen`, then recreate/restart the backend. The cart remains usable with a clear disabled checkout state until credentials are configured. No real charges or shipments are accepted.

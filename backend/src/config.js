@@ -9,6 +9,11 @@ export function readConfig(env = process.env) {
     throw new Error('NODE_ENV must be development, test, or production')
   }
 
+  const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? 0)
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 2) {
+    throw new Error('TRUST_PROXY_HOPS must be 0, 1, or 2 for the known ingress topology')
+  }
+
   const mongoUri = env.MONGO_URI?.trim() || undefined
   if (mongoUri && !/^mongodb(?:\+srv)?:\/\//.test(mongoUri)) {
     throw new Error('MONGO_URI must be a MongoDB connection URI')
@@ -28,5 +33,11 @@ export function readConfig(env = process.env) {
   let url
   try { url = new URL(storeUrl) } catch { throw new Error('STORE_URL must be a valid storefront origin') }
   if (!['http:', 'https:'].includes(url.protocol) || url.origin !== storeUrl || url.username || url.password || (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname))) throw new Error('STORE_URL must be an HTTPS origin or loopback HTTP origin, without a path or trailing slash')
-  return { port, host: env.HOST || '127.0.0.1', nodeEnv, mongoUri, stripeSecretKey, webhookSecret, storeUrl, editorEnabled: nodeEnv === 'development' && env.ENABLE_CATALOG_EDITOR === 'true' }
+  const alternateStoreOrigin = env.STORE_ALTERNATE_ORIGIN?.trim() || undefined
+  if (alternateStoreOrigin) {
+    let alternate
+    try { alternate = new URL(alternateStoreOrigin) } catch { throw new Error('STORE_ALTERNATE_ORIGIN must be an HTTPS origin') }
+    if (alternate.protocol !== 'https:' || alternate.origin !== alternateStoreOrigin || alternate.username || alternate.password) throw new Error('STORE_ALTERNATE_ORIGIN must be an HTTPS origin, without a path or trailing slash')
+  }
+  return { port, host: env.HOST || '127.0.0.1', nodeEnv, trustProxyHops, mongoUri, stripeSecretKey, webhookSecret, storeUrl, alternateStoreOrigin, editorEnabled: nodeEnv === 'development' && env.ENABLE_CATALOG_EDITOR === 'true' }
 }

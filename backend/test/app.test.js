@@ -70,3 +70,14 @@ test('configuration rejects invalid ports, environments, and database schemes', 
   assert.throws(() => readConfig({ MONGO_URI: 'https://example.com' }), /MONGO_URI/)
   assert.equal(readConfig({ MONGO_URI: 'mongodb://localhost/store' }).mongoUri, 'mongodb://localhost/store')
 })
+
+test('proxy trust is bounded and opt-in for the deployed ingress', () => {
+  assert.equal(readConfig({}).trustProxyHops, 0)
+  assert.equal(readConfig({ TRUST_PROXY_HOPS: '1' }).trustProxyHops, 1)
+  assert.equal(readConfig({ TRUST_PROXY_HOPS: '2' }).trustProxyHops, 2)
+  for (const value of ['true', '-1', '3', '1.5']) {
+    assert.throws(() => readConfig({ TRUST_PROXY_HOPS: value }), /TRUST_PROXY_HOPS/)
+  }
+  assert.equal(createApp().get('trust proxy'), 0)
+  assert.equal(createApp({ trustProxyHops: 1 }).get('trust proxy'), 1)
+})

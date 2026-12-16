@@ -1,4 +1,5 @@
 .git
+.copilot-azure
 **/node_modules
 **/dist
 **/coverage

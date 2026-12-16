@@ -45,7 +45,9 @@ const app = createApp({
   orderModel: Order,
   staffModels,
   nodeEnv: config.nodeEnv,
+  trustProxyHops: config.trustProxyHops,
   commerce, storeUrl: config.storeUrl,
+  alternateStoreOrigin: config.alternateStoreOrigin,
   editorEnabled: config.editorEnabled,
   databaseStatus: () => !config.mongoUri
     ? 'disabled'
