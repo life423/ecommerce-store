@@ -34,7 +34,7 @@ if (config.mongoUri) {
 const Product = createProductModel()
 const HomepageSelection = createHomepageModel()
 const Order = createOrderModel()
-const staffModels = config.nodeEnv === 'production' ? {} : createStaffModels()
+const staffModels = config.nodeEnv !== 'production' || config.staffOrdersEnabled ? createStaffModels() : {}
 if (config.mongoUri) await Promise.all([Product, HomepageSelection, Order, ...Object.values(staffModels)].map(model => model.init()))
 const stripe = config.stripeSecretKey ? new Stripe(config.stripeSecretKey, { timeout: 10_000, maxNetworkRetries: 2 }) : null
 const commerce = createCommerce({ Product, Order, stripe, storeUrl: config.storeUrl, webhookSecret: config.webhookSecret })
@@ -44,6 +44,7 @@ const app = createApp({
   homepageModel: HomepageSelection,
   orderModel: Order,
   staffModels,
+  staffOrdersEnabled: config.staffOrdersEnabled,
   nodeEnv: config.nodeEnv,
   trustProxyHops: config.trustProxyHops,
   commerce, storeUrl: config.storeUrl,

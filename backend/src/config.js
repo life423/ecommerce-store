@@ -25,6 +25,10 @@ export function readConfig(env = process.env) {
   if (nodeEnv === 'production' && env.ENABLE_CATALOG_EDITOR === 'true') {
     throw new Error('The local catalog editor cannot be enabled in production')
   }
+  if (env.ENABLE_STAFF_ORDERS && !['true', 'false'].includes(env.ENABLE_STAFF_ORDERS)) {
+    throw new Error('ENABLE_STAFF_ORDERS must be true or false')
+  }
+  const staffOrdersEnabled = env.ENABLE_STAFF_ORDERS === 'true'
   const stripeSecretKey = env.STRIPE_SECRET_KEY?.trim() || undefined
   const webhookSecret = env.STRIPE_WEBHOOK_SECRET?.trim() || undefined
   if (stripeSecretKey && !/^(sk|rk)_test_[A-Za-z0-9]+$/.test(stripeSecretKey)) throw new Error('STRIPE_SECRET_KEY must be a test-mode secret or restricted key. Live payments are disabled.')
@@ -33,11 +37,12 @@ export function readConfig(env = process.env) {
   let url
   try { url = new URL(storeUrl) } catch { throw new Error('STORE_URL must be a valid storefront origin') }
   if (!['http:', 'https:'].includes(url.protocol) || url.origin !== storeUrl || url.username || url.password || (url.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(url.hostname))) throw new Error('STORE_URL must be an HTTPS origin or loopback HTTP origin, without a path or trailing slash')
+  if (nodeEnv === 'production' && staffOrdersEnabled && url.protocol !== 'https:') throw new Error('Hosted staff orders require an HTTPS STORE_URL')
   const alternateStoreOrigin = env.STORE_ALTERNATE_ORIGIN?.trim() || undefined
   if (alternateStoreOrigin) {
     let alternate
     try { alternate = new URL(alternateStoreOrigin) } catch { throw new Error('STORE_ALTERNATE_ORIGIN must be an HTTPS origin') }
     if (alternate.protocol !== 'https:' || alternate.origin !== alternateStoreOrigin || alternate.username || alternate.password) throw new Error('STORE_ALTERNATE_ORIGIN must be an HTTPS origin, without a path or trailing slash')
   }
-  return { port, host: env.HOST || '127.0.0.1', nodeEnv, trustProxyHops, mongoUri, stripeSecretKey, webhookSecret, storeUrl, alternateStoreOrigin, editorEnabled: nodeEnv === 'development' && env.ENABLE_CATALOG_EDITOR === 'true' }
+  return { port, host: env.HOST || '127.0.0.1', nodeEnv, trustProxyHops, mongoUri, stripeSecretKey, webhookSecret, storeUrl, alternateStoreOrigin, staffOrdersEnabled, editorEnabled: nodeEnv === 'development' && env.ENABLE_CATALOG_EDITOR === 'true' }
 }

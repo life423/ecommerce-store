@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon'
 import { StudioPage } from './StudioPage'
 import { StaffOrders } from './StaffOrders'
 
-type StaffSession = { username: string; expiresAt: string }
+type StaffSession = { username: string; expiresAt: string; catalogAccess?: boolean }
 type SessionResponse = { staff: StaffSession }
 
 export function StaffWorkspace({ catalog, catalogLoading, orders }: {
@@ -19,6 +19,7 @@ export function StaffWorkspace({ catalog, catalogLoading, orders }: {
   const session = useResource<SessionResponse>('/admin/session', attempt)
   const [override, setOverride] = useState<StaffSession | null>()
   const staff = override === undefined ? session.data?.staff : override
+  const showOrders = orders || staff?.catalogAccess === false
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const requireSignIn = useCallback(() => { setOverride(null) }, [])
@@ -61,8 +62,8 @@ export function StaffWorkspace({ catalog, catalogLoading, orders }: {
   return <main className="page-width studio-page">
     <div className="staff-bar">
       <nav aria-label="Staff workspace">
-        <a href="/studio" aria-current={!orders ? 'page' : undefined}>Products</a>
-        <a href="/studio/orders" aria-current={orders ? 'page' : undefined}>Test orders</a>
+        {staff.catalogAccess !== false && <a href="/studio" aria-current={!showOrders ? 'page' : undefined}>Products</a>}
+        <a href="/studio/orders" aria-current={showOrders ? 'page' : undefined}>Test orders</a>
       </nav>
       <div className="staff-account">
         <span>Signed in as <strong>{staff.username}</strong></span>
@@ -72,7 +73,8 @@ export function StaffWorkspace({ catalog, catalogLoading, orders }: {
       </div>
     </div>
     {signOutError && <p role="alert" className="error-notice">{signOutError}</p>}
-    {orders ? <StaffOrders onSessionExpired={requireSignIn} />
+    {staff.catalogAccess === false && <p className="studio-note">Read-only workspace · Stripe test payments only. No real charges or shipments.</p>}
+    {showOrders ? <StaffOrders onSessionExpired={requireSignIn} />
       : catalogLoading ? <p role="status">Opening the product studio…</p>
         : catalog?.databaseConnected ? <StudioPage catalog={catalog} onSessionExpired={requireSignIn} />
           : <section className="empty-state"><h1>Product studio</h1><p>The catalog is temporarily unavailable.</p><a href="/studio" className="button button-secondary">Reload catalog</a></section>}
@@ -108,7 +110,7 @@ function StaffSignIn({ onSignedIn }: { onSignedIn: (staff: StaffSession) => void
       <Icon name="lock" size={24} />
       <span className="eyebrow">REWILD STAFF WORKSPACE</span>
       <h1>Staff sign-in</h1>
-      <p>Sign in to manage products and review Stripe test orders.</p>
+      <p>Sign in to your protected staff workspace.</p>
       {error && <p className="error-notice" role="alert">{error}</p>}
       <fieldset disabled={busy}>
         <label>Username<input name="username" autoComplete="username" autoCapitalize="none" maxLength={40} required /></label>

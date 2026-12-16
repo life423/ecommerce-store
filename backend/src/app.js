@@ -5,7 +5,7 @@ import { CatalogError } from './catalog/product.js'
 import { commerceRoutes } from './commerce/routes.js'
 import { staffRoutes } from './staff/routes.js'
 
-export function createApp({ databaseStatus = () => 'disabled', logger = console, productModel, homepageModel, editorEnabled = false, commerce, staffModels, orderModel, nodeEnv = 'development', trustProxyHops = 0, storeUrl = 'http://localhost:5173', alternateStoreOrigin } = {}) {
+export function createApp({ databaseStatus = () => 'disabled', logger = console, productModel, homepageModel, editorEnabled = false, commerce, staffModels, orderModel, staffOrdersEnabled = false, nodeEnv = 'development', trustProxyHops = 0, storeUrl = 'http://localhost:5173', alternateStoreOrigin } = {}) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustProxyHops)
@@ -33,13 +33,24 @@ export function createApp({ databaseStatus = () => 'disabled', logger = console,
   })
 
   app.use('/api', commerceRoutes({ commerce, databaseStatus, storeUrl, alternateStoreOrigin }))
-  if (nodeEnv === 'production') {
+  if (nodeEnv === 'production' && !staffOrdersEnabled) {
     app.use('/api/admin', (_req, res) => {
       res.set('Cache-Control', 'no-store')
       throw new CatalogError(404, 'STAFF_UNAVAILABLE', 'The staff workspace is available in local development.')
     })
   } else {
-    app.use('/api/admin', staffRoutes({ ...staffModels, Order: orderModel, databaseStatus, storeUrl }))
+    if (nodeEnv === 'production') {
+      // Hosted access is explicitly limited to authentication and read-only orders.
+      app.use('/api/admin', (req, res, next) => {
+        const allowed = { '/sign-in': ['POST'], '/session': ['GET', 'HEAD'], '/sign-out': ['POST'], '/orders': ['GET', 'HEAD'] }
+        if (!allowed[req.path]?.includes(req.method)) {
+          res.set('Cache-Control', 'no-store')
+          throw new CatalogError(404, 'NOT_FOUND', 'Route not found')
+        }
+        next()
+      })
+    }
+    app.use('/api/admin', staffRoutes({ ...staffModels, Order: orderModel, databaseStatus, storeUrl, catalogAccess: nodeEnv !== 'production' }))
   }
   app.use('/api', catalogRoutes({ Product: productModel, HomepageSelection: homepageModel, databaseStatus, editorEnabled }))
 

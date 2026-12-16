@@ -39,3 +39,12 @@ test('local catalog editing cannot be enabled in production', () => {
   assert.throws(() => readConfig({ NODE_ENV: 'production', ENABLE_CATALOG_EDITOR: 'true' }), /cannot be enabled/)
   assert.throws(() => readConfig({ ENABLE_CATALOG_EDITOR: 'yes' }), /true or false/)
 })
+
+test('hosted orders are opt-in and require HTTPS without enabling catalog writes', () => {
+  assert.equal(readConfig({ NODE_ENV: 'production' }).staffOrdersEnabled, false)
+  const config = readConfig({ NODE_ENV: 'production', ENABLE_STAFF_ORDERS: 'true', STORE_URL: 'https://store.example.com' })
+  assert.equal(config.staffOrdersEnabled, true)
+  assert.equal(config.editorEnabled, false)
+  assert.throws(() => readConfig({ ENABLE_STAFF_ORDERS: 'yes' }), /true or false/)
+  assert.throws(() => readConfig({ NODE_ENV: 'production', ENABLE_STAFF_ORDERS: 'true' }), /HTTPS/)
+})

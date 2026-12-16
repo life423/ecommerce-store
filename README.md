@@ -62,7 +62,7 @@ The MongoDB volume persists through `docker compose down`. Do not delete `ecomme
 
 `npm run build` creates `frontend/dist`. To inspect the build locally, run the API (`npm start`) and, in another terminal, `npm run preview -w frontend`; the preview server also proxies `/api`. Vite preview is a local inspection tool.
 
-Production hosting must serve the built frontend and route `/api` to the API behind HTTPS. Configure an authenticated database, production secrets, and `NODE_ENV=production`. Before launching live commerce, review staff account management and access controls, and complete durable operational jobs and reconciliation, production rate limits, tax/shipping configuration, and fulfillment. The current order, inventory-hold, and webhook implementation is documented in docs/CHECKOUT.md. The catalog does not accept real orders or payments. Set `ENABLE_CATALOG_EDITOR=false` in production. The server disables the staff workspace and rejects the development-only Studio link setting with `NODE_ENV=production`.
+Production hosting must serve the built frontend and route `/api` to the API behind HTTPS. Configure an authenticated database, production secrets, and `NODE_ENV=production`. Before launching live commerce, review staff account management and access controls, and complete durable operational jobs and reconciliation, production rate limits, tax/shipping configuration, and fulfillment. The current order, inventory-hold, and webhook implementation is documented in docs/CHECKOUT.md. The catalog does not accept real orders or payments. Set `ENABLE_CATALOG_EDITOR=false` in production. The server rejects the development-only catalog editor in production. Hosted read-only orders require the explicit `ENABLE_STAFF_ORDERS=true` setting and HTTPS; see [deployment operations](docs/DEPLOYMENT.md).
 
 ## Layout
 
@@ -84,7 +84,7 @@ At setup time, `npm audit --omit=dev` reported zero vulnerabilities. The full au
 
 ## Staff workspace and catalog
 
-The staff workspace runs in local development. Create an account from the repository root after configuring MongoDB.
+The product editor runs in local development. The live read-only test orders workspace is at [store.drewclark.io/studio/orders](https://store.drewclark.io/studio/orders) and requires staff sign-in. Local and hosted databases/sessions are separate. Create local accounts from the repository root after configuring MongoDB.
 
 ```sh
 # Docker

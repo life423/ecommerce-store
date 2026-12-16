@@ -36,7 +36,7 @@ function summarizeOrder(order) {
   }
 }
 
-export function staffRoutes({ Staff, StaffSession, Order, databaseStatus, storeUrl }) {
+export function staffRoutes({ Staff, StaffSession, Order, databaseStatus, storeUrl, catalogAccess = true }) {
   const router = Router()
   const cookieOptions = { httpOnly: true, sameSite: 'strict', secure: storeUrl.startsWith('https:'), path: '/api/admin' }
   const signInLimit = rateLimit({
@@ -82,7 +82,7 @@ export function staffRoutes({ Staff, StaffSession, Order, databaseStatus, storeU
     if (previousKey) await StaffSession.deleteOne({ _id: previousKey })
     await StaffSession.create({ _id: hashToken(token), staffId: staff._id, expiresAt })
     res.cookie(cookieName, token, { ...cookieOptions, maxAge: sessionDuration })
-    res.json({ staff: { username: staff.username, expiresAt } })
+    res.json({ staff: { username: staff.username, expiresAt, catalogAccess } })
   })
 
   router.use(async (req, res, next) => {
@@ -93,7 +93,7 @@ export function staffRoutes({ Staff, StaffSession, Order, databaseStatus, storeU
     if (!session) throw signInRequired()
     const staff = await Staff.findOne({ _id: session.staffId, active: true }).select('username').lean()
     if (!staff) throw signInRequired()
-    res.locals.staff = { username: staff.username, expiresAt: session.expiresAt }
+    res.locals.staff = { username: staff.username, expiresAt: session.expiresAt, catalogAccess }
     res.locals.staffSessionKey = key
     next()
   })

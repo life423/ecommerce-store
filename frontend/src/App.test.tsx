@@ -93,6 +93,29 @@ describe('storefront catalog', () => {
 })
 
 describe('product studio', () => {
+  it('shows paid hosted orders and filters them without offering catalog editing', async () => {
+    window.history.replaceState(null, '', '/studio')
+    const order = { id: '58cc4e16-d3d0-4b66-abb1-a59735aef199', reference: 'RW-58CC4E16', state: 'paid', currency: 'usd', totalCents: 1900, createdAt: '2026-12-16T23:20:00Z', paidAt: '2026-12-16T23:23:30Z', items: [{ name: 'Ash Hand Trowel', quantity: 1, unitPriceCents: 1900 }] }
+    const fetchMock = mockApi(url => {
+      if (url === '/api/admin/session') return { staff: { username: 'test-owner', expiresAt: new Date(Date.now() + 60000).toISOString(), catalogAccess: false } }
+      if (url.startsWith('/api/admin/orders?')) return { items: url.includes('state=open') ? [] : [order], total: 1, page: 1, pages: 1 }
+      return result([])
+    })
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Test orders' })
+    expect(await screen.findByText('RW-58CC4E16')).toBeInTheDocument()
+    expect(screen.getByText('Paid', { selector: '.staff-payment-status' })).toBeInTheDocument()
+    expect(screen.getByText('1 × Ash Hand Trowel')).toBeInTheDocument()
+    expect(screen.getByText(/Payment verified/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Products' })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/admin/products'))).toBe(false)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Payment status' }), { target: { value: 'paid' } })
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('state=paid'))).toBe(true))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Payment status' }), { target: { value: 'open' } })
+    await screen.findByText('No test orders match this status.')
+    expect(screen.queryByText('RW-58CC4E16')).not.toBeInTheDocument()
+  })
+
   it('opens the editor for a signed-in staff member and saves a draft in cents', async () => {
     window.history.replaceState(null, '', '/studio')
     let saved: Record<string, unknown> | undefined

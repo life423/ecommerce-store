@@ -42,5 +42,12 @@ const checkout = await json('/api/checkout/config')
 assert.equal(checkout.testMode, true)
 if (process.env.REQUIRE_TEST_CHECKOUT === 'true') assert.equal(checkout.enabled, true, 'Hosted test checkout must stay configured.')
 const staff = await fetch(`${origin}/api/admin/session`, { signal: AbortSignal.timeout(60_000) })
-assert.equal(staff.status, 404, 'The local staff workspace must not be exposed.')
+assert.equal(staff.status, 401, 'Hosted staff access must require sign-in.')
+assert.equal((await staff.json()).error.code, 'STAFF_REQUIRED')
+const orders = await fetch(`${origin}/api/admin/orders`, { signal: AbortSignal.timeout(60_000) })
+assert.equal(orders.status, 401, 'Order data must not be public.')
+for (const path of ['/api/admin/products', '/api/admin/homepage-product']) {
+  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(60_000) })
+  assert.equal(response.status, 404, 'Hosted catalog administration must remain disabled.')
+}
 console.log(`Deployment smoke checks passed: storefront, API/database, five catalog sorts, homepage, product links/images, bag, test-mode checkout configuration, staff protection (${origin}).`)
