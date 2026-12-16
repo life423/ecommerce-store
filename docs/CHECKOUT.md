@@ -14,6 +14,20 @@ Use Stripe's test card `4242 4242 4242 4242`, any future expiry and three-digit 
 
 The existing CLI login is separate from the application's server API key. A working `stripe get /v1/account` or webhook listener does not by itself configure the app. The CLI helper does not extract or copy the CLI's credentials.
 
+## Hosted test checkout
+
+The live portfolio at `https://store.drewclark.io` uses the same hosted Checkout flow with test-only server credentials. Azure Key Vault `kv-rewild-dc3874` stores `stripe-test-secret-key` and `stripe-test-webhook-secret`; the API reads them through managed identity-backed Container Apps references. Neither secret belongs in GitHub, frontend variables, source, logs, or shell arguments. A dedicated restricted test key with only the required Checkout/product/price/payment permissions is preferred when replacing the existing test key.
+
+The test account is `acct_1SNLUZKqYWXyl0IC`. Its hosted webhook endpoint receives `checkout.session.completed`, `checkout.session.expired`, and `checkout.session.async_payment_succeeded` at `/api/stripe/webhook`. It uses API version `2026-11-18.endive`, matching the Stripe SDK. Its signing secret is independent of the local CLI listener. Do not substitute the local listener secret or change the local storefront origin to deploy the cloud site.
+
+The API rejects live keys at startup and rejects signed live events. Server-side session checks require `livemode: false`, the correct order metadata, USD currency, and the expected total. The payment form is hosted on Stripe; REWILD does not collect card details or load Stripe.js. Test cards remain on Stripe's test payment page, with no real charges or shipments.
+
+Cosmos Mongo does not support sparse indexes. The `stripe_session_unique` index uses `unique: true` and `partialFilterExpression: { sessionId: { $exists: true } }`. Multiple creating/failed orders may omit a Stripe session ID; bound Stripe sessions remain unique. During maintenance with checkout creation paused, `migrateCheckoutIndex` in `backend/src/commerce/indexes.js` replaces the legacy index without deleting orders and restores its previous protection if creation fails. It is idempotent and has been checked against the hosted Cosmos account and real MongoDB tests. Do not call `syncIndexes()` or drop collections to migrate.
+
+One API replica stays running for background recovery every 30 seconds, including abandoned checkouts. Rolling releases and restarts recover from durable order records; duplicate webhooks and repeated recovery passes remain safe. Structured webhook success logs include event/order IDs and recorded state, excluding card data, contact details, signing secrets and guest access tokens. Keep the API at one maximum replica until distributed rate limiting and worker scaling are deliberately implemented.
+
+To verify a hosted release, use the public bag, follow **Test checkout**, confirm Stripe's test environment, pay with a documented test card, and verify the REWILD receipt and empty purchased bag. Independently check Stripe's `livemode: false`, paid session/payment status, webhook delivery and stored order/stock state. Verify cancellation restores stock, and redelivery cannot deduct it a second time. No automated release check submits a payment. See [Azure deployment](DEPLOYMENT.md) for runtime settings and costs.
+
 ## API contracts
 
 | Route | Contract |

@@ -38,7 +38,9 @@ const quote = await json('/api/cart', {
   body: JSON.stringify({ items: [{ productId: product.id, quantity: 1 }] }),
 })
 assert.equal(quote.totalCents, product.priceCents, 'Bag prices must come from the API.')
-assert.equal((await json('/api/checkout/config')).testMode, true)
+const checkout = await json('/api/checkout/config')
+assert.equal(checkout.testMode, true)
+if (process.env.REQUIRE_TEST_CHECKOUT === 'true') assert.equal(checkout.enabled, true, 'Hosted test checkout must stay configured.')
 const staff = await fetch(`${origin}/api/admin/session`, { signal: AbortSignal.timeout(60_000) })
 assert.equal(staff.status, 404, 'The local staff workspace must not be exposed.')
 console.log(`Deployment smoke checks passed: storefront, API/database, five catalog sorts, homepage, product links/images, bag, test-mode checkout configuration, staff protection (${origin}).`)

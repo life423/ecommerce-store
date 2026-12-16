@@ -18,7 +18,7 @@ const schema = new mongoose.Schema({
   stripeAttempted: { type: Boolean, default: false },
 }, { timestamps: true, strict: 'throw' })
 schema.index({ attemptId: 1 }, { unique: true })
-schema.index({ sessionId: 1 }, { unique: true, sparse: true })
+schema.index({ sessionId: 1 }, { unique: true, name: 'stripe_session_unique', partialFilterExpression: { sessionId: { $exists: true } } })
 schema.index({ state: 1, expiresAt: 1 })
 schema.index({ createdAt: -1, _id: -1 })
 schema.index({ updatedAt: 1 })

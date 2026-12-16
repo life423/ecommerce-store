@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { CatalogError, publicProduct } from '../catalog/product.js'
 
 const hash = value => createHash('sha256').update(value).digest('hex')
+const integrationIdentifier = `rewild_storefront_${Array.from(randomBytes(8), byte => String.fromCharCode(97 + byte % 26)).join('')}`
 const fail = (status, code, message) => { throw new CatalogError(status, code, message) }
 export const MAX_QUANTITY = 10
 export function validateItems(body) {
@@ -124,7 +125,8 @@ export function createCommerce({ Product, Order, stripe, storeUrl, webhookSecret
       const expiresAt = new Date(Date.now() + 35 * 60 * 1000)
       const snapshots = cart.items.map(line => ({ productId: line.productId, name: line.product.name, slug: line.product.slug, image: line.product.images[0], unitPriceCents: line.product.priceCents, quantity: line.quantity }))
       const sessionParams = {
-        mode: 'payment', allowed_payment_method_types: ['card'], client_reference_id: id, metadata: { orderId: id, store: 'rewild' },
+        mode: 'payment', allowed_payment_method_types: ['card'], integration_identifier: integrationIdentifier,
+        client_reference_id: id, metadata: { orderId: id, store: 'rewild' },
         line_items: snapshots.map(line => ({ quantity: line.quantity, price_data: { currency: 'usd', unit_amount: line.unitPriceCents, product_data: { name: line.name } } })),
         expires_at: Math.floor(expiresAt.getTime() / 1000),
         success_url: `${storeUrl}/checkout/success?order_id=${id}&token=${token}`,
@@ -190,7 +192,8 @@ export function createCommerce({ Product, Order, stripe, storeUrl, webhookSecret
       if (!order) fail(503, 'ORDER_NOT_READY', 'Order not ready. Retry this event.')
       // Fetch Stripe's current state, so delayed/out-of-order event payloads cannot
       // roll a paid order back or release stock belonging to a completed payment.
-      await reconcile(order, await stripe.checkout.sessions.retrieve(session.id))
+      const reconciled = await reconcile(order, await stripe.checkout.sessions.retrieve(session.id))
+      logger.info?.('Stripe test webhook processed', JSON.stringify({ eventId: event.id, type: event.type, orderId: order._id, state: reconciled.state }))
     }
   }
 

@@ -7,7 +7,7 @@ REWILD is a portfolio storefront with fictional products and test payments only.
 - Custom domain: `https://store.drewclark.io` (requires the Squarespace CNAME below and Azure domain validation).
 - Azure storefront: `https://nice-smoke-0efad470f.8.azurestaticapps.net`.
 - Subscription: `drewclark.io` (`dc3874fb-3678-492e-92f2-c0f47fafcf79`). Region: East US 2.
-- `rg-rewild-store`: Static Web Apps Standard `rewild-store`, Basic registry `rewildstoreacr`, Cosmos DB serverless Mongo account `rewild-demo-data` (database `rewild`, 106 demo products), pull identity `rewild-api-pull`, deployment identity `rewild-github-deploy`.
+- `rg-rewild-store`: Static Web Apps Standard `rewild-store`, Basic registry `rewildstoreacr`, Cosmos DB serverless Mongo account `rewild-demo-data` (database `rewild`, 106 demo products), Key Vault `kv-rewild-dc3874`, pull identity `rewild-api-pull`, runtime identity `rewild-runtime`, deployment identity `rewild-github-deploy`.
 - `portfolio-apps`: Container App `rewild-api` in the existing shared Container Apps environment. **This resource group also contains other applications; never delete it to remove REWILD.**
 
 Static Web Apps proxies `/api/*` to the linked Container App. The API's built-in linked authentication rejects requests that bypass the storefront. React routes use the SPA fallback; missing API calls and assets do not become HTML. Vite's hashed assets cache for a year; product images cache for one day; HTML is revalidated. Browser security headers are in `frontend/public/staticwebapp.config.json`.
@@ -43,7 +43,11 @@ The patched MongoDB driver requires a server version of at least 4.4; the hosted
 
 The Product Studio remains local-only in production. All `/api/admin/*` routes return 404. Public browsing, filters, product details, related products, homepage selection reads, and bag quotes use Azure's separate catalog. Local studio changes are not automatically copied to that database.
 
-**Cloud checkout remains disabled until separately configured and verified.** No Stripe key or webhook secret is copied from the local development environment. Before enabling hosted test checkout, configure its own signed webhook, verify Cosmos compatibility with checkout reservations and order indexes (Cosmos does not support Mongo sparse indexes), and provide reliable background reconciliation while the API scales to zero. The application rejects live keys in every environment. Local Stripe setup continues to work independently; see [CHECKOUT.md](CHECKOUT.md).
+Hosted Stripe checkout is **test-only**. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` reference Container Apps secrets `stripe-test-key` and `stripe-test-webhook`. Both resolve from Key Vault through `rewild-runtime`, which has Key Vault Secrets User access only to the dedicated vault. GitHub contains no Stripe key or signing secret. The signing secret belongs to the HTTPS endpoint at `https://store.drewclark.io/api/stripe/webhook`, independently of the local CLI listener.
+
+The API keeps one minimum and one maximum replica so its 30-second reconciliation loop continues when no shoppers are browsing. New releases preserve those settings and the secret references. Cosmos uses a partial unique session index, allowing multiple unfinished orders without a session ID while preserving uniqueness for bound sessions. See [CHECKOUT.md](CHECKOUT.md) for maintenance and verification.
+
+The GitHub production variable `REQUIRE_TEST_CHECKOUT=true` makes deployment smoke checks fail if configured hosted test checkout is accidentally disabled. Set it after the initial credential wiring is complete. Deployments verify configuration without submitting payments.
 
 ## Domain and HTTPS
 
@@ -65,7 +69,7 @@ Azure issues and renews the domain's TLS certificate. Verify HTTPS and applicati
 
 ## Costs, rollback, and removal
 
-Azure's retail pricing lookup on 2026-12-16 listed Static Web Apps Standard at **$9/month** and Basic Container Registry at **$0.1666/day** (about $5.07/month). These resources already existed. Expect roughly **$14/month fixed**, plus Cosmos serverless requests/storage, Container Apps consumption, logs, and any bandwidth overages. Container Apps is currently 0.5 vCPU / 1 GiB, zero minimum replicas and one maximum replica; cold starts are expected. This is an estimate, not an invoice or a spending cap. Check actual subscription billing and shared environment consumption.
+Azure's retail pricing lookup on 2026-12-16 listed Static Web Apps Standard at **$9/month** and Basic Container Registry at **$0.1666/day** (about $5.07/month). These resources already existed. Expect roughly **$14/month fixed**, plus Cosmos serverless requests/storage, Key Vault operations, Container Apps consumption, logs, and bandwidth overages. Container Apps is 0.5 vCPU / 1 GiB with one minimum/maximum replica for checkout recovery. Idle compute at $0.000003 per vCPU-second and GiB-second is about **$11.83 per 30.44-day month before shared free allowances**, with additional active usage charges. This is an estimate, not an invoice or a spending cap. Check actual subscription billing and shared environment consumption.
 
 To roll back code, prefer a normal `git revert` of the faulty commit and push to `main`; checks then publish a matching frontend/API pair. Previous API image tags are commit SHAs and can also be selected explicitly with `az containerapp update --name rewild-api --resource-group portfolio-apps --image rewildstoreacr.azurecr.io/rewild-api:<known-good-sha>`. That emergency command changes only the API, not the frontend, secrets, or data.
 

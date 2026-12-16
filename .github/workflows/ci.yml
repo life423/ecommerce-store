@@ -56,6 +56,7 @@ jobs:
       API_NAME: rewild-api
       API_RESOURCE_GROUP: portfolio-apps
       SMOKE_ORIGIN: https://nice-smoke-0efad470f.8.azurestaticapps.net
+      REQUIRE_TEST_CHECKOUT: ${{ vars.REQUIRE_TEST_CHECKOUT || 'false' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -80,6 +81,7 @@ jobs:
         run: |
           az containerapp update --name "$API_NAME" --resource-group "$API_RESOURCE_GROUP" \
             --image "$REGISTRY.azurecr.io/rewild-api:$GITHUB_SHA" \
+            --min-replicas 1 --max-replicas 1 \
             --set-env-vars NODE_ENV=production HOST=0.0.0.0 PORT=3000 ENABLE_CATALOG_EDITOR=false \
               STORE_URL=https://store.drewclark.io TRUST_PROXY_HOPS=1 \
               STORE_ALTERNATE_ORIGIN=https://nice-smoke-0efad470f.8.azurestaticapps.net \
