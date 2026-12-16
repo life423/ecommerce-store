@@ -21,7 +21,7 @@ Only a successful **push to `main`** deploys. The production job:
 1. Downloads the exact storefront artifact produced by the checks.
 2. Logs in with GitHub OIDC and a short-lived Azure token.
 3. Builds the non-root `production` Docker target, containing API source and production dependencies only, and pushes an immutable commit-SHA image tag.
-4. Updates the API revision, preserving Azure secrets and database contents.
+4. Updates the API revision, preserving Azure secrets and database contents, and waits for Azure's ready revision to match the deployed commit. An older healthy revision cannot mask a failed API rollout.
 5. Publishes the checked storefront build, including its images.
 6. Runs `scripts/smoke-deployment.mjs` against Azure: connected database, five sort modes, homepage products, product routes, related products, image content, authoritative bag totals, test-only checkout configuration, and production staff protection.
 
@@ -38,6 +38,8 @@ Azure retains `MONGO_URI` as a Container Apps secret reference. CI sets `NODE_EN
 `STORE_ALTERNATE_ORIGIN=https://nice-smoke-0efad470f.8.azurestaticapps.net` explicitly permits same-origin bag requests from the Azure fallback storefront as well as the custom domain. Other browser origins remain rejected. This is not a wildcard CORS policy and does not change Stripe's canonical return URL.
 
 Catalog and order indexes are declared in the Mongoose schemas. Cosmos Mongo requires explicit sort indexes, including `{name: 1, _id: 1}`; do not remove these based solely on local MongoDB behavior. Index creation is additive. Startup does not run the demo seed.
+
+The patched MongoDB driver requires a server version of at least 4.4; the hosted Cosmos account must expose Mongo API 7.0 rather than its original 4.2. Check `az cosmosdb show --name rewild-demo-data --resource-group rg-rewild-store --query apiProperties.serverVersion` after any protocol update. Azure CLI 2.90's `--server-version` update returned success without changing the version during setup; the documented ARM PATCH using `properties.apiProperties.serverVersion` applied the in-place upgrade. Preserve the account's firewall rules, backups, collections and indexes during such maintenance.
 
 The Product Studio remains local-only in production. All `/api/admin/*` routes return 404. Public browsing, filters, product details, related products, homepage selection reads, and bag quotes use Azure's separate catalog. Local studio changes are not automatically copied to that database.
 
