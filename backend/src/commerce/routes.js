@@ -25,7 +25,7 @@ export function commerceRoutes({ commerce, databaseStatus, storeUrl, alternateSt
     res.json(await commerce.quote(validateItems(req.body)))
   })
   router.post('/checkout', rateLimit({ windowMs: 60_000, limit: 10, legacyHeaders: false }), async (req, res) => res.json(await commerce.createCheckout(req.body)))
-  router.get('/checkout/:id', async (req, res) => res.json({ order: await commerce.getOrder(req.params.id, req.get('Authorization')?.replace(/^Bearer /, '')) }))
-  router.post('/checkout/:id/cancel', async (req, res) => res.json({ order: await commerce.getOrder(req.params.id, req.get('Authorization')?.replace(/^Bearer /, ''), true) }))
+  router.get('/checkout/:id', async (req, res) => res.json({ order: await commerce.getOrder(req.params.id, req.get('X-Checkout-Token')) }))
+  router.post('/checkout/:id/cancel', async (req, res) => res.json({ order: await commerce.getOrder(req.params.id, req.get('X-Checkout-Token'), true) }))
   return router
 }

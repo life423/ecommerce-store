@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError } from './catalog'
+import { api, ApiError, apiTimeout } from './catalog'
 
 export function useResource<T>(path: string, refresh = 0) {
   const [result, setResult] = useState<{ data: T | null; error: ApiError | null; loading: boolean }>({ data: null, error: null, loading: true })
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    const timeout = setTimeout(() => controller.abort(new DOMException('Connection timed out', 'TimeoutError')), 10_000)
+    const timeout = setTimeout(() => controller.abort(new DOMException('Connection timed out', 'TimeoutError')), apiTimeout)
     async function load() {
       setResult(previous => ({ ...previous, loading: true, error: null }))
       try {

@@ -35,7 +35,7 @@ function CartContent({ titleId }: { titleId: string }) {
   useEffect(() => {
     if (!pending?.orderId || !pending.token) return
     let active = true
-    api<{ order: CheckoutOrder }>(`/checkout/${pending.orderId}`, { headers: { Authorization: `Bearer ${pending.token}` } }).then(({ order }) => {
+    api<{ order: CheckoutOrder }>(`/checkout/${pending.orderId}`, { headers: { 'X-Checkout-Token': pending.token } }).then(({ order }) => {
       if (!active) return
       if (order.state === 'paid') completePurchase(order.id, order.items)
       if (['paid', 'expired', 'failed'].includes(order.state)) { clearCheckout(); attempt.current = null; setPending(null); setRefresh(value => value + 1) }
@@ -57,7 +57,7 @@ function CartContent({ titleId }: { titleId: string }) {
     setCartAction('releasing')
     setCheckoutError(null)
     try {
-      const { order } = await api<{ order: CheckoutOrder }>(`/checkout/${pending.orderId}/cancel`, { method: 'POST', headers: { Authorization: `Bearer ${pending.token}`, 'Content-Type': 'application/json' }, body: '{}' })
+      const { order } = await api<{ order: CheckoutOrder }>(`/checkout/${pending.orderId}/cancel`, { method: 'POST', headers: { 'X-Checkout-Token': pending.token, 'Content-Type': 'application/json' }, body: '{}' })
       if (order.state === 'paid') completePurchase(order.id, order.items)
       if (!['paid', 'expired', 'failed'].includes(order.state)) throw new Error('Checkout is still open')
       clearCheckout(); attempt.current = null; setPending(null); setPendingOrder(null); setRefresh(value => value + 1)

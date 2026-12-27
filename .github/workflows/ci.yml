@@ -32,6 +32,11 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm audit --omit=dev
+      # Azure Static Web Apps runs the API on Node 22.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm test -w backend
       - uses: actions/upload-artifact@v7
         with:
           name: storefront
@@ -47,14 +52,7 @@ jobs:
     concurrency:
       group: rewild-production
       cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
     env:
-      AZURE_CORE_ONLY_SHOW_ERRORS: 'true'
-      REGISTRY: rewildstoreacr
-      API_NAME: rewild-api
-      API_RESOURCE_GROUP: portfolio-apps
       SMOKE_ORIGIN: https://nice-smoke-0efad470f.8.azurestaticapps.net
       REQUIRE_TEST_CHECKOUT: ${{ vars.REQUIRE_TEST_CHECKOUT || 'false' }}
     steps:
@@ -66,39 +64,9 @@ jobs:
         with:
           name: storefront
           path: frontend/dist
-      - name: Sign in to Azure using GitHub OIDC
-        uses: azure/login@v3
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Build and push the API
-        run: |
-          az acr login --name "$REGISTRY"
-          docker build --target production --tag "$REGISTRY.azurecr.io/rewild-api:$GITHUB_SHA" .
-          docker push "$REGISTRY.azurecr.io/rewild-api:$GITHUB_SHA"
-      - name: Deploy the API revision
-        run: |
-          az containerapp update --name "$API_NAME" --resource-group "$API_RESOURCE_GROUP" \
-            --image "$REGISTRY.azurecr.io/rewild-api:$GITHUB_SHA" \
-            --min-replicas 0 --max-replicas 1 \
-            --set-env-vars NODE_ENV=production HOST=0.0.0.0 PORT=3000 ENABLE_CATALOG_EDITOR=false ENABLE_STAFF_ORDERS=true \
-              STORE_URL=https://store.drewclark.io TRUST_PROXY_HOPS=1 \
-              STORE_ALTERNATE_ORIGIN=https://nice-smoke-0efad470f.8.azurestaticapps.net \
-            --revision-suffix "git-${GITHUB_SHA:0:12}" --output none
-      - name: Wait for the new API revision
-        run: |
-          expected="$API_NAME--git-${GITHUB_SHA:0:12}"
-          for attempt in $(seq 1 24); do
-            ready=$(az containerapp show --name "$API_NAME" --resource-group "$API_RESOURCE_GROUP" \
-              --query properties.latestReadyRevisionName --output tsv)
-            if [ "$ready" = "$expected" ]; then exit 0; fi
-            curl --fail --silent --max-time 20 "$SMOKE_ORIGIN/api/ready" --output /dev/null || true
-            sleep 5
-          done
-          echo "The expected API revision has not become ready: $expected (ready: $ready)"
-          exit 1
-      - name: Publish the verified storefront build
+      - name: Assemble the API for managed functions
+        run: node scripts/build-functions.mjs
+      - name: Publish the verified storefront build and API
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
@@ -106,5 +74,9 @@ jobs:
           app_location: frontend/dist
           output_location: ''
           skip_app_build: true
+          api_location: build/api
+          skip_api_build: true
+      - name: Wait for the API
+        run: curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 --max-time 60 --output /dev/null "$SMOKE_ORIGIN/api/ready"
       - name: Verify the deployed storefront and API
         run: node scripts/smoke-deployment.mjs "$SMOKE_ORIGIN"

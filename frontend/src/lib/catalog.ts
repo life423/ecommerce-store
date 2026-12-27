@@ -23,10 +23,13 @@ export class ApiError extends Error {
   }
 }
 
+// The hosted API sleeps when idle; allow for its cold start, up to Azure's own 45-second limit.
+export const apiTimeout = 45_000
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, { ...options, signal: options.signal ?? AbortSignal.timeout(10_000) })
+    response = await fetch(`/api${path}`, { ...options, signal: options.signal ?? AbortSignal.timeout(apiTimeout) })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError('We could not connect. Please try again in a moment.')

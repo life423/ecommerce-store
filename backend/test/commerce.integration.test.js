@@ -63,7 +63,7 @@ test('commerce integration with MongoDB and a deterministic Stripe transport', {
   }
   const bag = (product = seed, quantity = 1) => [{ productId: String(product._id), quantity }]
   const payload = async (items = bag()) => ({ items, fingerprint: (await commerce.quote(items)).fingerprint, attemptId: randomUUID() })
-  const auth = order => ({ Authorization: `Bearer ${order.token}` })
+  const auth = order => ({ 'X-Checkout-Token': order.token })
   const stock = async product => (await Product.findById(product._id)).inventory
   await t.test('accepts only the configured alternate storefront origin for bag requests', async () => {
     assert.equal((await request('/cart', { items: bag() }, { Origin: 'https://rewild-preview.example' })).status, 200)

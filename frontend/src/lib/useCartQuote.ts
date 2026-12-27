@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Product } from './catalog'
-import { api, ApiError } from './catalog'
+import { api, ApiError, apiTimeout, type Product } from './catalog'
 import type { CartItem } from './cart'
 
 export type CartQuote = { items: (CartItem & { product: Product | null; maxQuantity: number; issue: string | null; lineTotalCents: number })[]; totalCents: number; currency: 'usd'; fingerprint: string; canCheckout: boolean; checkoutEnabled: boolean; testMode: true }
@@ -10,7 +9,7 @@ export function useCartQuote(items: CartItem[], refresh: number) {
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    const timeout = setTimeout(() => controller.abort(), 10_000)
+    const timeout = setTimeout(() => controller.abort(), apiTimeout)
     const debounce = setTimeout(async () => {
       setState(previous => ({ ...previous, loading: true, error: null }))
       try {

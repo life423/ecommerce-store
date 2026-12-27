@@ -7,10 +7,9 @@ REWILD is a portfolio storefront with fictional products and test payments only.
 - Custom domain: `https://store.drewclark.io` (requires the Squarespace CNAME below and Azure domain validation).
 - Azure storefront: `https://nice-smoke-0efad470f.8.azurestaticapps.net`.
 - Subscription: `drewclark.io` (`dc3874fb-3678-492e-92f2-c0f47fafcf79`). Region: East US 2.
-- `rg-rewild-store`: Static Web Apps Standard `rewild-store`, Basic registry `rewildstoreacr`, Cosmos DB serverless Mongo account `rewild-demo-data` (database `rewild`, 106 demo products), Key Vault `kv-rewild-dc3874`, pull identity `rewild-api-pull`, runtime identity `rewild-runtime`, deployment identity `rewild-github-deploy`.
-- `portfolio-apps`: Container App `rewild-api` in the existing shared Container Apps environment. **This resource group also contains other applications; never delete it to remove REWILD.**
+- `rg-rewild-store`: Static Web Apps Free `rewild-store` (storefront and API), Cosmos DB serverless Mongo account `rewild-demo-data` (database `rewild`, 106 demo products), Key Vault `kv-rewild-dc3874`.
 
-Static Web Apps proxies `/api/*` to the linked Container App. The API's built-in linked authentication rejects requests that bypass the storefront. React routes use the SPA fallback; missing API calls and assets do not become HTML. Vite's hashed assets cache for a year; product images cache for one day; HTML is revalidated. Browser security headers are in `frontend/public/staticwebapp.config.json`.
+The API runs as Static Web Apps managed functions on Node 22, on the storefront's own origin with no separate public address. `backend/src/functions.js` passes each request to the same Express app that `server.js` runs locally. Azure overwrites the `Authorization` header, so checkout uses `X-Checkout-Token`. React routes use the SPA fallback; missing API calls and assets do not become HTML. Vite's hashed assets cache for a year; product images cache for one day; HTML is revalidated. Browser security headers are in `frontend/public/staticwebapp.config.json`.
 
 ## Delivery
 
@@ -19,21 +18,20 @@ Static Web Apps proxies `/api/*` to the linked Container App. The API's built-in
 Only a successful **push to `main`** deploys. The production job:
 
 1. Downloads the exact storefront artifact produced by the checks.
-2. Logs in with GitHub OIDC and a short-lived Azure token.
-3. Builds the non-root `production` Docker target, containing API source and production dependencies only, and pushes an immutable commit-SHA image tag.
-4. Updates the API revision, preserving Azure secrets and database contents, and waits for Azure's ready revision to match the deployed commit. An older healthy revision cannot mask a failed API rollout.
-5. Publishes the checked storefront build, including its images.
-6. Runs `scripts/smoke-deployment.mjs` against Azure: connected database, five sort modes, homepage products, product routes, related products, image content, authoritative bag totals, test-only checkout configuration, and production staff protection.
+2. Assembles the API and its locked production dependencies with `scripts/build-functions.mjs`.
+3. Publishes the checked storefront build and API together, preserving application settings and database contents.
+4. Waits for the API to answer.
+5. Runs `scripts/smoke-deployment.mjs` against Azure: connected database, five sort modes, homepage products, product routes, related products, image content, authoritative bag totals, test-only checkout configuration, and production staff protection.
 
 Concurrent production releases are serialized without cancelling a release midway. Pull requests cannot publish or access the production deployment secret. The GitHub `production` environment allows only the `main` branch.
 
-Environment variables in GitHub: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Its only deployment secret is `AZURE_STATIC_WEB_APPS_API_TOKEN`. It is a storefront deployment token, not a Stripe or database key. Azure's deployment identity can push only to `rewildstoreacr` and update only `rewild-api`; it has no subscription-wide Contributor role or direct database key permission. The API uses a separate managed identity for registry pulls.
+The only deployment secret in GitHub is `AZURE_STATIC_WEB_APPS_API_TOKEN`. It is a storefront deployment token, not a Stripe or database key.
 
-To publish an application change, commit and push it to `main`. Follow the **Checks and deploy** workflow in GitHub Actions. A failed check stops deployment. A failed deployed smoke check marks the release failed and requires investigation; it does not silently reset data or roll back independently versioned frontend/API components.
+To publish an application change, commit and push it to `main`. Follow the **Checks and deploy** workflow in GitHub Actions. A failed check stops deployment. A failed deployed smoke check marks the release failed and requires investigation; it does not silently reset data or roll back.
 
 ## Runtime configuration and boundaries
 
-Azure retains `MONGO_URI` as a Container Apps secret reference. CI sets `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3000`, `STORE_URL=https://store.drewclark.io`, `ENABLE_CATALOG_EDITOR=false`, and `TRUST_PROXY_HOPS=1`. Trust is limited to the nearest managed ingress; it never trusts an arbitrary client-supplied forwarding chain. Re-evaluate proxy trust if the ingress topology changes.
+The Static Web App's application settings hold `NODE_ENV=production`, `STORE_URL=https://store.drewclark.io`, `STORE_ALTERNATE_ORIGIN`, `ENABLE_CATALOG_EDITOR=false`, `ENABLE_STAFF_ORDERS=true`, `TRUST_PROXY_HOPS=1`, and the secrets `MONGO_URI`, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Managed functions cannot read Key Vault references, so the secret values are stored directly in those encrypted settings. Deployments do not change them. Trust is limited to the nearest managed ingress; it never trusts an arbitrary client-supplied forwarding chain. Re-evaluate proxy trust if the ingress topology changes.
 
 `STORE_ALTERNATE_ORIGIN=https://nice-smoke-0efad470f.8.azurestaticapps.net` explicitly permits same-origin bag requests from the Azure fallback storefront as well as the custom domain. Other browser origins remain rejected. This is not a wildcard CORS policy and does not change Stripe's canonical return URL.
 
@@ -43,13 +41,13 @@ The patched MongoDB driver requires a server version of at least 4.4; the hosted
 
 The live read-only staff workspace is at `https://store.drewclark.io/studio/orders`, enabled explicitly with `ENABLE_STAFF_ORDERS=true` and an HTTPS `STORE_URL`. Only sign-in, session, sign-out, and order reads are allowed; anonymous session/order requests return 401. Product and homepage administration remain local-only and return 404 even to signed-in staff. The server never enables catalog editing in production.
 
-Staff accounts are stored in the hosted database, independently of local sessions. The existing owner account was provisioned using its existing salted password hash; no plaintext password or local sessions were copied. Use the existing staff username/password. Sessions are secure, HTTP-only, same-site cookies, expire after eight hours, and are checked against an active account on every request. Sign-in is rate limited. Keep the API at one maximum replica while rate limiting uses process memory. Never expose credentials in GitHub, logs, or frontend variables.
+Staff accounts are stored in the hosted database, independently of local sessions. The existing owner account was provisioned using its existing salted password hash; no plaintext password or local sessions were copied. Use the existing staff username/password. Sessions are secure, HTTP-only, same-site cookies, expire after eight hours, and are checked against an active account on every request. Sign-in is rate limited. Rate limits use process memory, so each running instance counts separately; managed functions cannot be capped at one instance. Never expose credentials in GitHub, logs, or frontend variables.
 
 Public browsing and order reads use Azure's separate catalog/database. Local studio changes are not automatically copied there. Do not copy local orders into the hosted database; hosted orders already reflect the real test checkout/webhook flow.
 
-Hosted Stripe checkout is **test-only**. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` reference Container Apps secrets `stripe-test-key` and `stripe-test-webhook`. Both resolve from Key Vault through `rewild-runtime`, which has Key Vault Secrets User access only to the dedicated vault. GitHub contains no Stripe key or signing secret. The signing secret belongs to the HTTPS endpoint at `https://store.drewclark.io/api/stripe/webhook`, independently of the local CLI listener.
+Hosted Stripe checkout is **test-only**. GitHub contains no Stripe key or signing secret; Key Vault `kv-rewild-dc3874` keeps the original copies. The signing secret belongs to the HTTPS endpoint at `https://store.drewclark.io/api/stripe/webhook`, independently of the local CLI listener.
 
-The API scales to zero when idle and to one replica at most. The first request after a quiet spell waits for a cold start. The 30-second reconciliation loop runs only while the API is awake; startup, Stripe webhooks and shopper requests wake it, and it then catches up from stored orders. New releases preserve those settings and the secret references. Cosmos uses a partial unique session index, allowing multiple unfinished orders without a session ID while preserving uniqueness for bound sessions. See [CHECKOUT.md](CHECKOUT.md) for maintenance and verification.
+The API sleeps when idle, and the first request after a quiet spell waits for a cold start. The 30-second reconciliation loop runs only while the API is awake; startup, Stripe webhooks and shopper requests wake it, and it then catches up from stored orders. Cosmos uses a partial unique session index, allowing multiple unfinished orders without a session ID while preserving uniqueness for bound sessions. See [CHECKOUT.md](CHECKOUT.md) for maintenance and verification.
 
 The GitHub production variable `REQUIRE_TEST_CHECKOUT=true` makes deployment smoke checks fail if configured hosted test checkout is accidentally disabled. Set it after the initial credential wiring is complete. Deployments verify configuration without submitting payments.
 
@@ -73,10 +71,10 @@ Azure issues and renews the domain's TLS certificate. Verify HTTPS and applicati
 
 ## Costs, rollback, and removal
 
-Azure's retail pricing lookup on 2026-12-16 listed Static Web Apps Standard at **$9/month** and Basic Container Registry at **$0.1666/day** (about $5.07/month). These resources already existed. Expect roughly **$14/month fixed**, plus Cosmos serverless requests/storage, Key Vault operations, Container Apps consumption, logs, and bandwidth overages. Container Apps is 0.5 vCPU / 1 GiB with zero minimum and one maximum replica, so it has no compute charge while asleep. This is an estimate, not an invoice or a spending cap. Check actual subscription billing and shared environment consumption.
+Static Web Apps Free costs nothing and includes the API, two custom domains, 250 MB per environment and 100 GB of bandwidth a month, with no uptime guarantee. Cosmos serverless requests/storage and Key Vault operations remain usage-billed. This is an estimate, not an invoice or a spending cap.
 
-To roll back code, prefer a normal `git revert` of the faulty commit and push to `main`; checks then publish a matching frontend/API pair. Previous API image tags are commit SHAs and can also be selected explicitly with `az containerapp update --name rewild-api --resource-group portfolio-apps --image rewildstoreacr.azurecr.io/rewild-api:<known-good-sha>`. That emergency command changes only the API, not the frontend, secrets, or data.
+To roll back code, prefer a normal `git revert` of the faulty commit and push to `main`; checks then publish a matching frontend/API pair.
 
-To decommission, first disable the production workflow and remove its GitHub environment secret and OIDC trust. Remove the `store` DNS record and domain binding. Review resource inventory and data backups before deleting the dedicated `rg-rewild-store` group (it contains the demo database). Remove only `rewild-api` from the shared `portfolio-apps` group; preserve the shared environment and all other apps. Resource deletion is deliberately manual and destructive; no deployment script deletes resources or application data.
+To decommission, first disable the production workflow and remove its GitHub environment secret. Remove the `store` DNS record and domain binding. Review resource inventory and data backups before deleting the dedicated `rg-rewild-store` group (it contains the demo database). Resource deletion is deliberately manual and destructive; no deployment script deletes resources or application data.
 
-References: [Container Apps backend linking](https://learn.microsoft.com/en-us/azure/static-web-apps/apis-container-apps), [custom domains and managed TLS](https://learn.microsoft.com/en-us/azure/static-web-apps/custom-domain-external), [GitHub OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect), [Cosmos Mongo indexing](https://learn.microsoft.com/en-us/azure/cosmos-db/mongodb/mongodb-indexing), [Static Web Apps pricing](https://azure.microsoft.com/en-us/pricing/details/app-service/static/).
+References: [managed functions](https://learn.microsoft.com/en-us/azure/static-web-apps/apis-functions), [custom domains and managed TLS](https://learn.microsoft.com/en-us/azure/static-web-apps/custom-domain-external), [Cosmos Mongo indexing](https://learn.microsoft.com/en-us/azure/cosmos-db/mongodb/mongodb-indexing), [Static Web Apps pricing](https://azure.microsoft.com/en-us/pricing/details/app-service/static/).

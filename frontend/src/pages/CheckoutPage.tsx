@@ -19,7 +19,7 @@ export function CheckoutPage({ cancel }: { cancel: boolean }) {
     let polls = 0
     async function check() {
       try {
-        const result = await api<{ order: CheckoutOrder }>(`/checkout/${encodeURIComponent(id)}${cancel ? '/cancel' : ''}`, { ...(cancel ? { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' } : { headers: { Authorization: `Bearer ${token}` } }) })
+        const result = await api<{ order: CheckoutOrder }>(`/checkout/${encodeURIComponent(id)}${cancel ? '/cancel' : ''}`, { ...(cancel ? { method: 'POST', headers: { 'X-Checkout-Token': token, 'Content-Type': 'application/json' }, body: '{}' } : { headers: { 'X-Checkout-Token': token } }) })
         if (!active) return
         setOrder(result.order); setError(null); setLoading(false)
         if (['paid', 'expired', 'failed'].includes(result.order.state) && readCheckout()?.orderId === id) clearCheckout()
